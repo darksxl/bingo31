@@ -11,23 +11,29 @@ type Props = {
 
 const HEADERS = ["B", "I", "N", "G", "O"] as const;
 const HEADER_COLORS = [
-  "bg-rose-600",
-  "bg-amber-500",
-  "bg-emerald-600",
-  "bg-sky-600",
-  "bg-violet-600",
+  "bg-bingo-b",
+  "bg-bingo-i",
+  "bg-bingo-n",
+  "bg-bingo-g",
+  "bg-bingo-o",
 ];
 
 export function BingoCard({ numbers, drawn, marked, onToggle, size = "md", highlightWins }: Props) {
-  const cell = size === "sm" ? "h-9 w-9 text-sm" : "h-12 w-12 text-base sm:h-14 sm:w-14";
-  const head = size === "sm" ? "h-8 w-9 text-xs" : "h-9 w-12 text-sm sm:w-14";
+  const cell =
+    size === "sm"
+      ? "h-10 w-10 sm:h-11 sm:w-11 text-mono-sm"
+      : "h-12 w-12 sm:h-14 sm:w-14 text-mono-cell";
+  const head =
+    size === "sm"
+      ? "h-9 w-10 sm:h-10 sm:w-11 text-label-sm"
+      : "h-10 w-12 sm:h-11 sm:w-14 text-label-lg";
   return (
-    <div className="inline-block rounded-2xl border border-black/10 bg-white p-2 shadow-sm">
-      <div className="grid grid-cols-5 gap-1">
+    <div className="inline-block rounded-xl border border-dark-tertiary bg-dark-surface-container-lowest p-gutter-sm shadow-sm">
+      <div className="grid grid-cols-5 gap-1.5">
         {HEADERS.map((h, i) => (
           <div
             key={h}
-            className={`${head} flex items-center justify-center rounded-lg font-extrabold text-white ${HEADER_COLORS[i]}`}
+            className={`${head} flex items-center justify-center rounded-sm font-headline font-bold text-on-bingo-badge print:bg-neutral-200 print:text-black ${HEADER_COLORS[i]}`}
           >
             {h}
           </div>
@@ -50,13 +56,13 @@ export function BingoCard({ numbers, drawn, marked, onToggle, size = "md", highl
                   (r === 4 && c === 0) ||
                   (r === 4 && c === 4)));
 
-            const base = "flex items-center justify-center rounded-lg font-bold transition-colors select-none";
+            const base = "flex items-center justify-center font-mono font-bold transition-colors select-none tabular-nums";
             const state = isFree
-              ? "bg-accent text-black"
+              ? "bg-gold-accent text-on-gold-accent border-2 border-dark-tertiary rounded-full shadow-sm print:bg-neutral-300 print:text-black print:border-black"
               : isHit
-                ? "bg-brand text-white"
-                : "bg-background text-foreground";
-            const winRing = winCell && isHit ? " ring-2 ring-accent ring-offset-1" : "";
+                ? "bg-dark-primary text-dark-on-primary border-2 border-dark-tertiary rounded-full shadow-sm print:bg-neutral-800 print:text-white print:border-black"
+                : "bg-dark-surface-container text-dark-on-surface rounded-md border border-dark-outline-variant print:bg-white print:text-black print:border-neutral-500";
+            const winRing = winCell && isHit ? " ring-2 ring-dark-tertiary ring-offset-1 ring-offset-dark-surface-container-lowest" : "";
             const clickable = onToggle && value !== null ? " cursor-pointer active:scale-95" : "";
 
             return (
@@ -68,7 +74,13 @@ export function BingoCard({ numbers, drawn, marked, onToggle, size = "md", highl
                 className={`${cell} ${base} ${state} ${winRing} ${clickable}`}
                 aria-label={isFree ? "Libre" : `Número ${value}`}
               >
-                {isFree ? "★" : value}
+                {isFree ? (
+                  <span className="material-symbols-outlined text-title-lg" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">
+                    star
+                  </span>
+                ) : (
+                  value
+                )}
               </button>
             );
           }),

@@ -41,6 +41,75 @@ export async function createGameAction(formData: FormData): Promise<void> {
   redirect(`/admin?game=${data.id}`);
 }
 
+export async function cloneRoundAction(
+  sourceGameId: string,
+  formData: FormData,
+): Promise<void> {
+  await requireAdmin();
+  const db = getAdminDb();
+  const [sourceRes, playersRes, cardsRes] = await Promise.all([
+    db.from("games").select("*").eq("id", sourceGameId).single(),
+    db
+      .from("players")
+      .select("id,name")
+      .eq("game_id", sourceGameId)
+      .order("created_at", { ascending: true }),
+    db.from("cards").select("player_id").eq("game_id", sourceGameId),
+  ]);
+  const source = sourceRes.data as Game | null;
+  if (!source) throw new Error("Ronda de origen no encontrada");
+  const sourcePlayers = (playersRes.data as Pick<Player, "id" | "name">[]) ?? [];
+  const sourceCards = (cardsRes.data as Pick<CardRow, "player_id">[]) ?? [];
+
+  const counts = new Map<string, number>();
+  for (const c of sourceCards) counts.set(c.player_id, (counts.get(c.player_id) ?? 0) + 1);
+  const cleaned = sourcePlayers
+    .map((p) => ({ name: p.name, count: counts.get(p.id) ?? 0 }))
+    .filter((p) => p.count > 0);
+  const total = cleaned.reduce((s, p) => s + p.count, 0);
+  if (total === 0) throw new Error("La ronda de origen no tiene cartones");
+  if (total > 200) throw new Error("Máximo 200 cartones por partida");
+
+  const name = String(formData.get("name") ?? "").trim() || `${source.name} (copia)`;
+  const { data: created, error: cErr } = await db
+    .from("games")
+    .insert({
+      name,
+      prize_line: source.prize_line,
+      prize_corners: source.prize_corners,
+      status: "lobby",
+    })
+    .select("id")
+    .single();
+  if (cErr || !created) throw new Error(cErr?.message ?? "No se pudo clonar la ronda");
+
+  const { data: insertedPlayers, error: pErr } = await db
+    .from("players")
+    .insert(cleaned.map((p) => ({ game_id: created.id, name: p.name })))
+    .select("id,name,token,game_id,created_at");
+  if (pErr || !insertedPlayers) throw new Error(pErr?.message ?? "No se pudieron crear jugadores");
+
+  const allCards = generateCards(total);
+  const rows: { game_id: string; player_id: string; card_index: number; numbers: (number | null)[][] }[] = [];
+  let offset = 0;
+  for (let i = 0; i < cleaned.length; i++) {
+    const player = insertedPlayers[i] as Player;
+    for (let c = 0; c < cleaned[i].count; c++) {
+      rows.push({
+        game_id: created.id,
+        player_id: player.id,
+        card_index: c + 1,
+        numbers: allCards[offset++],
+      });
+    }
+  }
+  const { error: cardsErr } = await db.from("cards").insert(rows);
+  if (cardsErr) throw new Error(cardsErr.message);
+
+  revalidatePath("/admin");
+  redirect(`/admin?game=${created.id}`);
+}
+
 export async function addPlayersAction(
   gameId: string,
   players: { name: string; count: number }[],
